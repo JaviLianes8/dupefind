@@ -219,3 +219,18 @@ def test_help_propagates_a_genuine_stdout_write_failure(
         patch.setattr(sys, "stdout", BadStream())
         with pytest.raises(OSError, match="unrelated stream error"):
             main(["--help"])
+
+
+def test_json_mtime_matches_the_real_file_stat(tmp_path: Path) -> None:
+    import os
+
+    a, b = _pair(tmp_path)
+    for path, timestamp in ((a, 1_700_000_000_000_001_000), (b, 1_700_000_010_000_002_000)):
+        os.utime(path, ns=(timestamp, timestamp))
+    expected = {str(path): path.stat().st_mtime_ns for path in (a, b)}
+    assert len(set(expected.values())) == 2 and all(expected.values())
+
+    code, text = _run(str(tmp_path), "--json")
+    assert code == 0
+    (group,) = json.loads(text)["groups"]
+    assert {item["path"]: item["mtime_ns"] for item in group["files"]} == expected
