@@ -211,3 +211,18 @@ def test_progress_observer_does_not_rescan_the_issue_list(tmp_path: Path) -> Non
         walker.on_progress(Progress("walk", i, i))
     assert issues.traversals == 1
     assert seen == list(range(1, 1001))
+
+
+def test_consumer_can_seed_the_first_issue_between_yields(tmp_path: Path) -> None:
+    write(tmp_path / "large-a", b"long")
+    write(tmp_path / "large-b", b"long")
+    missing = write(tmp_path / "small-a", b"x")
+    write(tmp_path / "small-b", b"x")
+    issues: list[ScanIssue] = []
+    groups = iter_groups(tmp_path, issues=issues)
+    assert next(groups).size == 4
+    first = ScanIssue(missing, "missing", "recorded between yields")
+    issues.append(first)
+    missing.unlink()
+    assert list(groups) == []
+    assert issues == [first]

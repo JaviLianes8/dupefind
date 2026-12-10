@@ -40,7 +40,8 @@ class Walker:
         self.options = options
         self.issues = issues
         self._issue_keys = {(item.path, item.kind) for item in issues}
-        self.on_progress = self._wrap_progress(on_progress) if on_progress is not None else None
+        self._indexed_issues = len(issues)
+        self.on_progress = on_progress
         self.entries: list[Entry] = []
         self._dirs: set[str] = set()
 
@@ -50,22 +51,21 @@ class Walker:
             self._walk_root(Path(root))
         return self.entries
 
-    def _wrap_progress(self, callback: Callable[[Progress], None]) -> Callable[[Progress], None]:
-        def notify(progress: Progress) -> None:
-            start = len(self.issues)
-            callback(progress)
-            if len(self.issues) > start:
-                self._issue_keys.update((item.path, item.kind) for item in self.issues[start:])
-
-        return notify
-
     def issue(self, path: Path, exc: OSError) -> None:
         """Record an OS error against ``path``, once per path and kind."""
+        # Consumers can append during progress callbacks or between yields.
+        stop = len(self.issues)
+        if stop > self._indexed_issues:
+            self._issue_keys.update(
+                (item.path, item.kind) for item in self.issues[self._indexed_issues : stop]
+            )
+            self._indexed_issues = stop
         found = ScanIssue(path, issue_kind(exc), str(exc))
         key = (found.path, found.kind)
         if key not in self._issue_keys:
             self._issue_keys.add(key)
             self.issues.append(found)
+            self._indexed_issues += 1
 
     def _walk_root(self, root: Path) -> None:
         # Paths given explicitly are followed even when they are links, like `find -H`.

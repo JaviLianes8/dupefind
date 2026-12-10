@@ -39,8 +39,8 @@ def iter_groups(
        and modification time did not change while it was being read.
 
     Paths that cannot be used are appended to ``issues`` (when given) and left out.
-    A progress callback may inspect or append to ``issues``; do not edit or remove
-    existing entries during the scan.
+    Callers may inspect or append to ``issues`` from progress callbacks or
+    between yields. Do not edit or remove existing entries during the scan.
     ``stats`` (when given) is filled in while the generator runs. Groups of larger
     files come first.
 
