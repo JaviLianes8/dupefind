@@ -51,11 +51,11 @@ class ScanOptions:
     def __post_init__(self) -> None:
         check_algorithm(self.algorithm)
         if self.partial_size < 1:
-            raise ValueError(f"partial_size must be at least 1, got {self.partial_size}")
+            raise ValueError("partial_size must be at least 1")
         if self.min_size < 0:
-            raise ValueError(f"min_size must not be negative, got {self.min_size}")
+            raise ValueError("min_size must not be negative")
         if self.max_size is not None and self.max_size < self.min_size:
-            raise ValueError(f"max_size {self.max_size} is below min_size {self.min_size}")
+            raise ValueError("max_size is below min_size")
         for name in ("include", "exclude"):
             value = getattr(self, name)
             if isinstance(value, str):
@@ -73,9 +73,11 @@ class ScanOptions:
 
 def check_algorithm(name: str) -> None:
     """Raise ``ValueError`` unless ``name`` is a fixed-size ``hashlib`` algorithm."""
+    if not isinstance(name, str) or not name.isascii() or len(name) > 128:
+        raise ValueError("unknown hash algorithm")
     try:
         hasher = hashlib.new(name)
-    except (ValueError, TypeError) as exc:
-        raise ValueError(f"unknown hash algorithm: {name!r}") from exc
+    except (ValueError, TypeError):
+        raise ValueError("unknown hash algorithm") from None
     if hasher.digest_size == 0 or name.lower().startswith("shake"):
-        raise ValueError(f"hash algorithm {name!r} has no fixed digest size")
+        raise ValueError("hash algorithm has no fixed digest size")

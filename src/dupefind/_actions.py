@@ -28,6 +28,8 @@ def choose_keeper(group: DuplicateGroup, keep: KeepPolicy = "oldest") -> Duplica
     ``follow_symlinks``), so the real data is what survives. Ties are broken by
     path, so the choice is deterministic.
     """
+    if keep not in KEEP_POLICIES:
+        raise ValueError("unknown keep policy")
     real = [f for f in group.files if not os.path.islink(f.path)]
     files = real or list(group.files)
     if keep == "first":
@@ -38,7 +40,7 @@ def choose_keeper(group: DuplicateGroup, keep: KeepPolicy = "oldest") -> Duplica
         return min(files, key=lambda f: (-f.mtime_ns, str(f.path)))
     if keep == "shortest":
         return min(files, key=lambda f: (len(str(f.path)), str(f.path)))
-    raise ValueError(f"unknown keep policy {keep!r}; choose one of {', '.join(KEEP_POLICIES)}")
+    raise ValueError("unknown keep policy")
 
 
 def plan_actions(
@@ -54,7 +56,9 @@ def plan_actions(
     frees the space. Planning touches nothing on disk.
     """
     if action not in ACTIONS:
-        raise ValueError(f"unknown action {action!r}; choose one of {', '.join(ACTIONS)}")
+        raise ValueError("unknown action")
+    if keep not in KEEP_POLICIES:
+        raise ValueError("unknown keep policy")
     plan: list[PlannedAction] = []
     for group in groups:
         keeper = choose_keeper(group, keep)
