@@ -100,7 +100,7 @@ Nothing changes unless `--apply` is given with `--delete` or `--hardlink`. Those
 two leave empty files alone unless `--empty` is added. A summary and any skipped paths go to stderr. Exit status is 0 on success and 1 on
 an error or a failed action.
 
-See [GUIDE.md](GUIDE.md) for the staging, every option, the JSON schema and the
+See [GUIDE.md](https://github.com/JaviLianes8/dupefind/blob/main/GUIDE.md) for the staging, every option, the JSON schema and the
 safety checks in detail.
 
 ## Why
@@ -113,10 +113,12 @@ verified clean-up, and a CLI for the shell.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](https://github.com/JaviLianes8/dupefind/blob/main/LICENSE).
 
 ## Links
 
 - Website: https://lianes8studio.com
 - GitHub: https://github.com/JaviLianes8
 - LinkedIn: https://www.linkedin.com/in/jlianes/
+
+[Changelog](https://github.com/JaviLianes8/dupefind/blob/main/CHANGELOG.md)
