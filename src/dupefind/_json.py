@@ -39,6 +39,10 @@ def report_to_dict(
     ``actions`` is ``null`` when no action results are given. Values are JSON
     primitives, lists and dictionaries; ``Any`` lets callers consume the
     different field shapes without narrowing a recursive union.
+
+    >>> from dupefind import ScanReport
+    >>> report_to_dict(ScanReport())['actions'] is None
+    True
     """
     return {
         "schema": SCHEMA_VERSION,
@@ -70,5 +74,10 @@ def report_to_json(
     *,
     indent: int | None = 2,
 ) -> str:
-    """Return the report as a JSON string. See ``report_to_dict`` for the layout."""
+    """Return the report as a JSON string. See ``report_to_dict`` for the layout.
+    >>> from dupefind import ScanReport
+    >>> import json
+    >>> json.loads(report_to_json(ScanReport()))['schema']
+    1
+    """
     return json.dumps(report_to_dict(report, actions), indent=indent, ensure_ascii=False)

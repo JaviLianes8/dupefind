@@ -36,6 +36,9 @@ class ScanOptions:
         Report several names of one file (hard links) as duplicates of each other.
         Off by default: such names are merged into one ``DuplicateFile`` and listed
         in its ``aliases``.
+
+    >>> ScanOptions(include_empty=False).accepts_size(0)
+    False
     """
 
     algorithm: str = "sha256"

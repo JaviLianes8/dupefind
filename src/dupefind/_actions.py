@@ -27,6 +27,10 @@ def choose_keeper(group: DuplicateGroup, keep: KeepPolicy = "oldest") -> Duplica
     A regular file is always preferred over a symlink (seen with
     ``follow_symlinks``), so the real data is what survives. Ties are broken by
     path, so the choice is deterministic.
+
+    >>> group = DuplicateGroup('ab', 'sha256', 1, (DuplicateFile(Path('a'), 1, 0),))
+    >>> choose_keeper(group).path.name
+    'a'
     """
     if keep not in KEEP_POLICIES:
         raise ValueError("unknown keep policy")
@@ -54,6 +58,9 @@ def plan_actions(
     Exactly one file per group is kept, together with its hard-link aliases. Every
     other file, and every alias of it, gets one planned action, so a delete really
     frees the space. Planning touches nothing on disk.
+
+    >>> plan_actions([])
+    []
     """
     if action not in ACTIONS:
         raise ValueError("unknown action")
@@ -81,6 +88,9 @@ def apply_actions(plan: Iterable[PlannedAction], *, dry_run: bool = True) -> lis
     were compared. A target that is also a kept file in the plan is never touched.
     Anything that fails a check is ``skipped`` with a reason; an OS error while
     acting is ``failed``. Nothing is raised and the next action still runs.
+
+    >>> apply_actions([])
+    []
     """
     actions = list(plan)
     keepers = {_norm(item.keep) for item in actions}
