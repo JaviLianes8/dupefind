@@ -184,3 +184,5 @@ each group as `# SIZE bytes x N files, ALGORITHM:DIGEST`, its paths (aliases
 indented with `=`), and a blank line. With `--delete` or `--hardlink` one line per
 action follows. Skipped paths and a summary go to stderr unless `-q`. Errors exit
 with status 1, as does any failed action. `python -m dupefind` works too.
+
+If the reader closes standard output early, the CLI exits quietly with status 1.

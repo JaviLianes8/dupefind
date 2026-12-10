@@ -52,7 +52,7 @@ for group in iter_groups("data", options=options, on_progress=print):
     ...
 ```
 
-Safe defaults, in line with fdupes, jdupes and rmlint:
+Cleanup defaults:
 
 - **Hard links are one file.** Several names of the same file are merged and kept
   in `aliases`; a set made only of hard links is never a duplicate group. Set

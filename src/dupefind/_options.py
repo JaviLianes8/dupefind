@@ -28,7 +28,7 @@ class ScanOptions:
         matches the path relative to its root, written with ``/``. Matching follows
         the platform case rules (case-insensitive on Windows). ``exclude`` also
         prunes directories. When ``include`` is not empty, only matching files are
-        compared.
+        compared during traversal; an explicit file root bypasses these patterns.
     follow_symlinks:
         Walk into symlinked directories and Windows junctions and compare symlinked
         files. Off by default. Loops are detected and walked once.

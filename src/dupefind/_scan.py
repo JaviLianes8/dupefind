@@ -39,6 +39,7 @@ class Walker:
     ) -> None:
         self.options = options
         self.issues = issues
+        self._issue_keys = {(item.path, item.kind) for item in issues}
         self.on_progress = on_progress
         self.entries: list[Entry] = []
         self._dirs: set[str] = set()
@@ -52,7 +53,9 @@ class Walker:
     def issue(self, path: Path, exc: OSError) -> None:
         """Record an OS error against ``path``, once per path and kind."""
         found = ScanIssue(path, issue_kind(exc), str(exc))
-        if not any((i.path, i.kind) == (found.path, found.kind) for i in self.issues):
+        key = (found.path, found.kind)
+        if key not in self._issue_keys:
+            self._issue_keys.add(key)
             self.issues.append(found)
 
     def _walk_root(self, root: Path) -> None:

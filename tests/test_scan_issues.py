@@ -130,3 +130,43 @@ def test_huge_sparse_files_differing_at_the_end(tmp_path: Path) -> None:
 
     assert group.paths == [tmp_path / "a", tmp_path / "b"]
     assert group.size == size
+
+
+def test_issue_keeps_first_entry_and_preserves_input_order(tmp_path: Path) -> None:
+    from dupefind import ScanIssue, ScanOptions
+    from dupefind._scan import Walker
+
+    first = ScanIssue(tmp_path / "first", "missing", "already recorded")
+    issues = [first]
+    walker = Walker(ScanOptions(), issues)
+    walker.issue(first.path, FileNotFoundError("new message"))
+    walker.issue(first.path, PermissionError("denied"))
+    walker.issue(tmp_path / "last", FileNotFoundError("gone"))
+    assert issues == [
+        first,
+        ScanIssue(first.path, "permission", "denied"),
+        ScanIssue(tmp_path / "last", "missing", "gone"),
+    ]
+
+
+def test_issue_index_does_not_rescan_the_output_list(tmp_path: Path) -> None:
+    from collections.abc import Iterator
+
+    from dupefind import ScanIssue, ScanOptions
+    from dupefind._scan import Walker
+
+    class IssueList(list[ScanIssue]):
+        traversals = 0
+
+        def __iter__(self) -> Iterator[ScanIssue]:
+            self.traversals += 1
+            return super().__iter__()
+
+    issues = IssueList()
+    walker = Walker(ScanOptions(), issues)
+    for i in range(1000):
+        path = tmp_path / str(i)
+        walker.issue(path, FileNotFoundError("gone"))
+        walker.issue(path, FileNotFoundError("gone again"))
+    assert len(issues) == 1000
+    assert issues.traversals == 1

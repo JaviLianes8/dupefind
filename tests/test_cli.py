@@ -164,3 +164,39 @@ def test_bad_size_is_a_usage_error(text: str) -> None:
 
     with pytest.raises(ArgumentTypeError, match=r"^invalid size$"):
         parse_size(text)
+
+
+@pytest.mark.parametrize("args", [["--help"], ["--version"], [".", "--json"]])
+def test_closed_stdout_pipe_exits_without_traceback(args: list[str], tmp_path: Path) -> None:
+    import os
+    import subprocess
+    import sys
+
+    reader, writer = os.pipe()
+    os.close(reader)
+    root = Path(__file__).resolve().parents[1]
+    try:
+        result = subprocess.run(
+            [sys.executable, "-m", "dupefind", *args],
+            stdout=writer,
+            stderr=subprocess.PIPE,
+            cwd=tmp_path,
+            env={**os.environ, "PYTHONPATH": str(root / "src")},
+            check=False,
+            timeout=10,
+        )
+    finally:
+        os.close(writer)
+    assert result.returncode == 1
+    assert result.stderr == b""
+
+
+def test_output_errors_other_than_a_closed_pipe_are_not_hidden(tmp_path: Path) -> None:
+    import errno
+
+    class BadStream(io.StringIO):
+        def flush(self) -> None:
+            raise OSError(errno.EINVAL, "unrelated stream error")
+
+    with pytest.raises(OSError, match="unrelated stream error"):
+        main([str(tmp_path), "--json"], stdout=BadStream())
