@@ -105,11 +105,10 @@ safety checks in detail.
 
 ## Why
 
-Finding duplicate files is a common chore, but the Python packages for it are
-mostly stale: `fastdupes` last shipped in 2015, `dupfinder` in 2010, and `dupe` in
-2021. The few that are maintained are command-line tools, not a typed library you
-can import. `dupefind` is both: a typed API with safe link handling and explicit,
-verified clean-up, and a CLI for the shell.
+Use the typed API when duplicate detection is part of a Python program,
+or the CLI when you want to inspect a tree from the shell. Both use the same
+size and hash stages. Cleanup is separate: inspect the plan before applying
+a delete or hard-link operation.
 
 ## License
 

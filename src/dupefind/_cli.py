@@ -33,6 +33,9 @@ Exit status: 0 on success, 1 on an error or a failed action.
 
 class _Parser(argparse.ArgumentParser):
     def error(self, message: str) -> NoReturn:
+        self.fail("invalid arguments; see --help")
+
+    def fail(self, message: str) -> NoReturn:
         self.print_usage(sys.stderr)
         self.exit(1, f"{self.prog}: error: {message}\n")
 
@@ -43,12 +46,15 @@ def parse_size(text: str) -> int:
     raw = text.strip().upper().removesuffix("B").removesuffix("I")
     suffix = raw[-1:] if raw[-1:] in units else ""
     number = raw[: len(raw) - len(suffix)]
-    if not number.isdigit():
-        raise argparse.ArgumentTypeError(f"invalid size: {text!r}")
-    return int(number) * units[suffix]
+    if not number.isdecimal() or len(number) > 4096:
+        raise argparse.ArgumentTypeError("invalid size")
+    try:
+        return int(number) * units[suffix]
+    except ValueError:
+        raise argparse.ArgumentTypeError("invalid size") from None
 
 
-def build_parser() -> argparse.ArgumentParser:
+def build_parser() -> _Parser:
     """Return the argument parser used by ``main``."""
     parser = _Parser(
         prog="dupefind",
@@ -87,12 +93,11 @@ def main(argv: Sequence[str] | None = None, *, stdout: TextIO | None = None) -> 
     args = parser.parse_args(argv)
     action: Action | None = "delete" if args.delete else "hardlink" if args.hardlink else None
     if args.apply and action is None:
-        parser.error("--apply needs --delete or --hardlink")
+        parser.fail("--apply needs --delete or --hardlink")
     if args.empty and (action is None or args.no_empty):
-        parser.error("--empty needs --delete or --hardlink and no --no-empty")
-    missing = [path for path in args.paths if not os.path.exists(path)]
-    if missing:
-        parser.error(f"no such file or directory: {missing[0]}")
+        parser.fail("--empty needs --delete or --hardlink and no --no-empty")
+    if any(not os.path.exists(path) for path in args.paths):
+        parser.fail("no such file or directory")
     try:
         options = ScanOptions(
             algorithm=args.algorithm,
@@ -106,7 +111,7 @@ def main(argv: Sequence[str] | None = None, *, stdout: TextIO | None = None) -> 
             hardlinks=args.hardlinks,
         )
     except ValueError as exc:
-        parser.error(str(exc))
+        parser.fail(str(exc))
     report = scan(*args.paths, options=options)
     results = None
     if action is not None:

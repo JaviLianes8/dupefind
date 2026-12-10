@@ -43,6 +43,9 @@ Groups of larger files are yielded first.
 Invalid values raise `ValueError` when the options are built (`TypeError` for a
 bare string given as a pattern list).
 
+Include and exclude globs apply to entries discovered during traversal. A file
+passed explicitly as a scan root is not filtered by these globs.
+
 Glob rules: a pattern without `/` matches the base name; a pattern with `/`
 matches the path relative to the root it was found under, written with `/`.
 Matching follows the platform case rules, so it is case-insensitive on Windows.

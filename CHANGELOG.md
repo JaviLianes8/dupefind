@@ -9,7 +9,8 @@ All notable changes to this project are documented here. The format follows
 - Stabilize the staged scan, streaming groups, progress, report schema and CLI.
 - Stabilize cleanup planning and explicit application; dry run remains the default.
 - Reject invalid keep policies even for empty plans and omit input values from
-  option validation errors.
+  option validation errors. The CLI keeps exit status 1 for invalid arguments
+  without echoing argument values or missing root paths.
 
 ## [0.2.0]
 

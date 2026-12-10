@@ -139,3 +139,28 @@ def test_help_shows_runnable_examples(capsys: pytest.CaptureFixture[str]) -> Non
 )
 def test_parse_size(text: str, value: int) -> None:
     assert parse_size(text) == value
+
+
+@pytest.mark.parametrize("flag", ["--private-tag", "--keep", "--min-size", "--algorithm", ""])
+def test_error_does_not_repeat_input(
+    flag: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    marker = "private-tag"
+    if flag == "--private-tag":
+        argv = [str(tmp_path), flag]
+    elif flag:
+        argv = [str(tmp_path), flag, marker]
+    else:
+        argv = [str(tmp_path / marker)]
+    with pytest.raises(SystemExit) as result:
+        main(argv)
+    assert result.value.code == 1
+    assert marker not in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("text", ["\u00b2", "7" * 5000])
+def test_bad_size_is_a_usage_error(text: str) -> None:
+    from argparse import ArgumentTypeError
+
+    with pytest.raises(ArgumentTypeError, match=r"^invalid size$"):
+        parse_size(text)
