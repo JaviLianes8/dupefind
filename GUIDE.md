@@ -3,8 +3,10 @@
 ## How a scan works
 
 `scan(*roots, options=None, on_progress=None)` returns a `ScanReport`.
-`iter_groups` takes the same arguments and streams `DuplicateGroup` objects
-instead. Both read files and never change them.
+`iter_groups(*roots, options=None, on_progress=None, issues=None, stats=None)`
+streams `DuplicateGroup` objects. Pass an `issues` list or a `ScanStats`
+instance to collect those results during iteration. Both functions read files
+and never change them.
 
 1. **Walk.** Every root is used as given, even when it is a link. A root may be a
    directory (walked depth first, entries in name order) or a single file. Links
@@ -58,7 +60,7 @@ clean-up.
 ## Results
 
 - `DuplicateGroup`: `digest`, `algorithm`, `size`, `files` (sorted by path, at
-  least two), `paths`, `wasted_bytes` (size times copies minus one).
+  least two), `paths`, `wasted_bytes` (`size * (copies - 1)`).
 - `DuplicateFile`: `path`, `size`, `mtime_ns`, `aliases`.
 - `ScanIssue`: `path`, `kind` (`permission`, `missing`, `changed`, `error`),
   `message`. The path is not part of any group.
@@ -144,7 +146,7 @@ removed or replaced copy.
 
 ## JSON
 
-`report_to_json(report, actions=None, indent=2)` and `report_to_dict` produce:
+`report_to_json(report, actions=None, *, indent=2)` and `report_to_dict` produce:
 
 ```json
 {
