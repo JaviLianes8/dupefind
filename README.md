@@ -1,5 +1,7 @@
 # dupefind
 
+[![Lianes8 Certified](https://lianes8studio.com/certified/lianes8-certified-badge.svg)](https://lianes8studio.com/certified)
+
 Find duplicate files by staged hashing: group by size, then partial hash, then full hash.
 
 A small, fully typed library with no dependencies (standard `hashlib` only) and a
