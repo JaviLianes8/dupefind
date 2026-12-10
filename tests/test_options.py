@@ -137,3 +137,26 @@ def test_different_prefixes_stop_before_the_full_read(tmp_path: Path) -> None:
 
     assert report.stats.full_hashed == 0
     assert report.stats.bytes_read == 32
+
+
+def test_algorithm_error_omits_the_supplied_name() -> None:
+    for name in ("private-tag", "x" * 10000):
+        with pytest.raises(ValueError) as error:
+            ScanOptions(algorithm=name)
+        assert str(error.value) == "unknown hash algorithm"
+
+
+def test_invalid_keep_is_rejected_even_without_groups() -> None:
+    from dupefind import plan_actions
+
+    with pytest.raises(ValueError, match=r"^unknown keep policy$"):
+        plan_actions([], keep="private-tag")  # type: ignore[arg-type]
+
+
+def test_explicit_file_roots_bypass_traversal_globs(tmp_path: Path) -> None:
+    a = write(tmp_path / "left.bin", b"match")
+    b = write(tmp_path / "right.bin", b"match")
+    options = ScanOptions(include=("*.other",), exclude=("*.bin",))
+    assert scan(tmp_path, options=options).groups == []
+    (group,) = scan(a, b, options=options).groups
+    assert group.paths == [a, b]

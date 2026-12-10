@@ -39,8 +39,13 @@ def iter_groups(
        and modification time did not change while it was being read.
 
     Paths that cannot be used are appended to ``issues`` (when given) and left out.
+    Callers may inspect or append to ``issues`` from progress callbacks or
+    between yields. Do not edit or remove existing entries during the scan.
     ``stats`` (when given) is filled in while the generator runs. Groups of larger
     files come first.
+
+    >>> list(iter_groups())
+    []
     """
     opts = options if options is not None else ScanOptions()
     sink: list[ScanIssue] = issues if issues is not None else []
@@ -63,6 +68,9 @@ def scan(
 
     This is ``iter_groups`` collected into one object. See it for the staging and
     the link policies. Nothing on disk is modified.
+
+    >>> scan().groups
+    []
     """
     report = ScanReport()
     report.groups = list(
@@ -90,6 +98,10 @@ def iter_duplicates(
     Paths are the first name reached for each file; hard links to the same file are
     one file here (see ``ScanOptions.hardlinks``). Use ``iter_groups`` for typed
     results and ``scan`` for the issues met.
+
+    >>> from tempfile import TemporaryDirectory
+    >>> with TemporaryDirectory() as root:
+    ...     assert list(iter_duplicates(root)) == []
     """
     opts = _with_follow(options, follow_symlinks)
     for group in iter_groups(root, options=opts):
@@ -106,6 +118,10 @@ def find_duplicates(
 
     Each value holds two or more paths with identical content; files with no
     duplicate are left out. Nothing on disk is modified. See ``iter_duplicates``.
+
+    >>> from tempfile import TemporaryDirectory
+    >>> with TemporaryDirectory() as root:
+    ...     assert find_duplicates(root) == {}
     """
     return dict(iter_duplicates(root, follow_symlinks=follow_symlinks, options=options))
 

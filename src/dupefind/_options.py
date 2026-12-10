@@ -28,7 +28,7 @@ class ScanOptions:
         matches the path relative to its root, written with ``/``. Matching follows
         the platform case rules (case-insensitive on Windows). ``exclude`` also
         prunes directories. When ``include`` is not empty, only matching files are
-        compared.
+        compared during traversal; an explicit file root bypasses these patterns.
     follow_symlinks:
         Walk into symlinked directories and Windows junctions and compare symlinked
         files. Off by default. Loops are detected and walked once.
@@ -36,6 +36,9 @@ class ScanOptions:
         Report several names of one file (hard links) as duplicates of each other.
         Off by default: such names are merged into one ``DuplicateFile`` and listed
         in its ``aliases``.
+
+    >>> ScanOptions(include_empty=False).accepts_size(0)
+    False
     """
 
     algorithm: str = "sha256"
@@ -51,11 +54,11 @@ class ScanOptions:
     def __post_init__(self) -> None:
         check_algorithm(self.algorithm)
         if self.partial_size < 1:
-            raise ValueError(f"partial_size must be at least 1, got {self.partial_size}")
+            raise ValueError("partial_size must be at least 1")
         if self.min_size < 0:
-            raise ValueError(f"min_size must not be negative, got {self.min_size}")
+            raise ValueError("min_size must not be negative")
         if self.max_size is not None and self.max_size < self.min_size:
-            raise ValueError(f"max_size {self.max_size} is below min_size {self.min_size}")
+            raise ValueError("max_size is below min_size")
         for name in ("include", "exclude"):
             value = getattr(self, name)
             if isinstance(value, str):
@@ -73,9 +76,11 @@ class ScanOptions:
 
 def check_algorithm(name: str) -> None:
     """Raise ``ValueError`` unless ``name`` is a fixed-size ``hashlib`` algorithm."""
+    if not isinstance(name, str) or not name.isascii() or len(name) > 128:
+        raise ValueError("unknown hash algorithm")
     try:
         hasher = hashlib.new(name)
-    except (ValueError, TypeError) as exc:
-        raise ValueError(f"unknown hash algorithm: {name!r}") from exc
+    except (ValueError, TypeError):
+        raise ValueError("unknown hash algorithm") from None
     if hasher.digest_size == 0 or name.lower().startswith("shake"):
-        raise ValueError(f"hash algorithm {name!r} has no fixed digest size")
+        raise ValueError("hash algorithm has no fixed digest size")

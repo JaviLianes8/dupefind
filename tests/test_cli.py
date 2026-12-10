@@ -139,3 +139,98 @@ def test_help_shows_runnable_examples(capsys: pytest.CaptureFixture[str]) -> Non
 )
 def test_parse_size(text: str, value: int) -> None:
     assert parse_size(text) == value
+
+
+@pytest.mark.parametrize("flag", ["--private-tag", "--keep", "--min-size", "--algorithm", ""])
+def test_error_does_not_repeat_input(
+    flag: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    marker = "private-tag"
+    if flag == "--private-tag":
+        argv = [str(tmp_path), flag]
+    elif flag:
+        argv = [str(tmp_path), flag, marker]
+    else:
+        argv = [str(tmp_path / marker)]
+    with pytest.raises(SystemExit) as result:
+        main(argv)
+    assert result.value.code == 1
+    assert marker not in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("text", ["\u00b2", "7" * 5000])
+def test_bad_size_is_a_usage_error(text: str) -> None:
+    from argparse import ArgumentTypeError
+
+    with pytest.raises(ArgumentTypeError, match=r"^invalid size$"):
+        parse_size(text)
+
+
+@pytest.mark.parametrize("args", [["--help"], ["--version"], [".", "--json"]])
+@pytest.mark.parametrize("unbuffered", [False, True])
+def test_closed_stdout_pipe_exits_without_traceback(
+    args: list[str], tmp_path: Path, unbuffered: bool
+) -> None:
+    import os
+    import subprocess
+    import sys
+
+    reader, writer = os.pipe()
+    os.close(reader)
+    root = Path(__file__).resolve().parents[1]
+    try:
+        result = subprocess.run(
+            [sys.executable, *(["-u"] if unbuffered else []), "-m", "dupefind", *args],
+            stdout=writer,
+            stderr=subprocess.PIPE,
+            cwd=tmp_path,
+            env={**os.environ, "PYTHONPATH": str(root / "src")},
+            check=False,
+            timeout=10,
+        )
+    finally:
+        os.close(writer)
+    assert result.returncode == 1
+    assert result.stderr == b""
+
+
+def test_output_errors_other_than_a_closed_pipe_are_not_hidden(tmp_path: Path) -> None:
+    import errno
+
+    class BadStream(io.StringIO):
+        def flush(self) -> None:
+            raise OSError(errno.EINVAL, "unrelated stream error")
+
+    with pytest.raises(OSError, match="unrelated stream error"):
+        main([str(tmp_path), "--json"], stdout=BadStream())
+
+
+@pytest.mark.parametrize("code", [22, 28, 5], ids=["EINVAL", "ENOSPC", "EIO"])
+def test_help_propagates_a_genuine_stdout_write_failure(
+    code: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import sys
+
+    class BadStream(io.StringIO):
+        def write(self, text: str) -> int:
+            raise OSError(code, "unrelated stream error")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(sys, "stdout", BadStream())
+        with pytest.raises(OSError, match="unrelated stream error"):
+            main(["--help"])
+
+
+def test_json_mtime_matches_the_real_file_stat(tmp_path: Path) -> None:
+    import os
+
+    a, b = _pair(tmp_path)
+    for path, timestamp in ((a, 1_700_000_000_000_001_000), (b, 1_700_000_010_000_002_000)):
+        os.utime(path, ns=(timestamp, timestamp))
+    expected = {str(path): path.stat().st_mtime_ns for path in (a, b)}
+    assert len(set(expected.values())) == 2 and all(expected.values())
+
+    code, text = _run(str(tmp_path), "--json")
+    assert code == 0
+    (group,) = json.loads(text)["groups"]
+    assert {item["path"]: item["mtime_ns"] for item in group["files"]} == expected

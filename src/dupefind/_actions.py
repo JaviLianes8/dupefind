@@ -27,7 +27,13 @@ def choose_keeper(group: DuplicateGroup, keep: KeepPolicy = "oldest") -> Duplica
     A regular file is always preferred over a symlink (seen with
     ``follow_symlinks``), so the real data is what survives. Ties are broken by
     path, so the choice is deterministic.
+
+    >>> group = DuplicateGroup('ab', 'sha256', 1, (DuplicateFile(Path('a'), 1, 0),))
+    >>> choose_keeper(group).path.name
+    'a'
     """
+    if keep not in KEEP_POLICIES:
+        raise ValueError("unknown keep policy")
     real = [f for f in group.files if not os.path.islink(f.path)]
     files = real or list(group.files)
     if keep == "first":
@@ -38,7 +44,7 @@ def choose_keeper(group: DuplicateGroup, keep: KeepPolicy = "oldest") -> Duplica
         return min(files, key=lambda f: (-f.mtime_ns, str(f.path)))
     if keep == "shortest":
         return min(files, key=lambda f: (len(str(f.path)), str(f.path)))
-    raise ValueError(f"unknown keep policy {keep!r}; choose one of {', '.join(KEEP_POLICIES)}")
+    raise ValueError("unknown keep policy")
 
 
 def plan_actions(
@@ -52,9 +58,14 @@ def plan_actions(
     Exactly one file per group is kept, together with its hard-link aliases. Every
     other file, and every alias of it, gets one planned action, so a delete really
     frees the space. Planning touches nothing on disk.
+
+    >>> plan_actions([])
+    []
     """
     if action not in ACTIONS:
-        raise ValueError(f"unknown action {action!r}; choose one of {', '.join(ACTIONS)}")
+        raise ValueError("unknown action")
+    if keep not in KEEP_POLICIES:
+        raise ValueError("unknown keep policy")
     plan: list[PlannedAction] = []
     for group in groups:
         keeper = choose_keeper(group, keep)
@@ -77,6 +88,9 @@ def apply_actions(plan: Iterable[PlannedAction], *, dry_run: bool = True) -> lis
     were compared. A target that is also a kept file in the plan is never touched.
     Anything that fails a check is ``skipped`` with a reason; an OS error while
     acting is ``failed``. Nothing is raised and the next action still runs.
+
+    >>> apply_actions([])
+    []
     """
     actions = list(plan)
     keepers = {_norm(item.keep) for item in actions}

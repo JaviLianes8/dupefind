@@ -52,7 +52,7 @@ for group in iter_groups("data", options=options, on_progress=print):
     ...
 ```
 
-Safe defaults, in line with fdupes, jdupes and rmlint:
+Cleanup defaults:
 
 - **Hard links are one file.** Several names of the same file are merged and kept
   in `aliases`; a set made only of hard links is never a duplicate group. Set
@@ -82,7 +82,7 @@ each copy with a hard link to the kept file instead. Right before acting, every
 pair is checked again: both files exist, are not the same file, have the scanned
 size, and are equal byte for byte; then both are stat'ed once more just before the
 act, the target is moved aside and checked again, and the kept file is held open.
-Links, junctions, read-only files and (on Windows) files with extra data streams
+Links, junctions, read-only files and (on Windows) files with extra data streams other than the `Zone.Identifier` download marker
 are never removed or replaced. Anything else is skipped and reported.
 
 ## Command line
@@ -100,23 +100,24 @@ Nothing changes unless `--apply` is given with `--delete` or `--hardlink`. Those
 two leave empty files alone unless `--empty` is added. A summary and any skipped paths go to stderr. Exit status is 0 on success and 1 on
 an error or a failed action.
 
-See [GUIDE.md](GUIDE.md) for the staging, every option, the JSON schema and the
+See [GUIDE.md](https://github.com/JaviLianes8/dupefind/blob/main/GUIDE.md) for the staging, every option, the JSON schema and the
 safety checks in detail.
 
 ## Why
 
-Finding duplicate files is a common chore, but the Python packages for it are
-mostly stale: `fastdupes` last shipped in 2015, `dupfinder` in 2010, and `dupe` in
-2021. The few that are maintained are command-line tools, not a typed library you
-can import. `dupefind` is both: a typed API with safe link handling and explicit,
-verified clean-up, and a CLI for the shell.
+Use the typed API when duplicate detection is part of a Python program,
+or the CLI when you want to inspect a tree from the shell. Both use the same
+size and hash stages. Cleanup is separate: inspect the plan before applying
+a delete or hard-link operation.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](https://github.com/JaviLianes8/dupefind/blob/main/LICENSE).
 
 ## Links
 
 - Website: https://lianes8studio.com
 - GitHub: https://github.com/JaviLianes8
 - LinkedIn: https://www.linkedin.com/in/jlianes/
+
+[Changelog](https://github.com/JaviLianes8/dupefind/blob/main/CHANGELOG.md)

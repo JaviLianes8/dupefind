@@ -3,10 +3,16 @@
 from __future__ import annotations
 
 import argparse
+import errno
 import os
+import stat
 import sys
-from collections.abc import Sequence
-from typing import NoReturn, TextIO
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager, suppress
+from typing import TYPE_CHECKING, NoReturn, TextIO
+
+if TYPE_CHECKING:
+    from _typeshed import SupportsWrite
 
 from . import __version__
 from ._actions import KEEP_POLICIES, apply_actions, plan_actions
@@ -31,8 +37,40 @@ Exit status: 0 on success, 1 on an error or a failed action.
 """
 
 
+@contextmanager
+def _stdout_output(stream: TextIO) -> Iterator[None]:
+    try:
+        yield
+        stream.flush()
+    except OSError as exc:
+        fd = None
+        if stream is sys.stdout:
+            with suppress(OSError, ValueError):
+                fd = stream.fileno()
+        closed = isinstance(exc, BrokenPipeError)
+        if os.name == "nt" and fd is not None and exc.errno == errno.EINVAL:
+            closed = stat.S_ISFIFO(os.fstat(fd).st_mode)
+        if not closed:
+            raise
+        if fd is not None:
+            # Stop Python's shutdown flush from trying the closed pipe again.
+            with open(os.devnull, "wb") as sink:
+                os.dup2(sink.fileno(), fd)
+        raise SystemExit(1) from None
+
+
 class _Parser(argparse.ArgumentParser):
+    def _print_message(self, message: str, file: SupportsWrite[str] | None = None) -> None:
+        if id(file) == id(sys.stdout) and message:
+            with _stdout_output(sys.stdout):
+                sys.stdout.write(message)
+        else:
+            super()._print_message(message, file)
+
     def error(self, message: str) -> NoReturn:
+        self.fail("invalid arguments; see --help")
+
+    def fail(self, message: str) -> NoReturn:
         self.print_usage(sys.stderr)
         self.exit(1, f"{self.prog}: error: {message}\n")
 
@@ -43,12 +81,15 @@ def parse_size(text: str) -> int:
     raw = text.strip().upper().removesuffix("B").removesuffix("I")
     suffix = raw[-1:] if raw[-1:] in units else ""
     number = raw[: len(raw) - len(suffix)]
-    if not number.isdigit():
-        raise argparse.ArgumentTypeError(f"invalid size: {text!r}")
-    return int(number) * units[suffix]
+    if not number.isdecimal() or len(number) > 4096:
+        raise argparse.ArgumentTypeError("invalid size")
+    try:
+        return int(number) * units[suffix]
+    except ValueError:
+        raise argparse.ArgumentTypeError("invalid size") from None
 
 
-def build_parser() -> argparse.ArgumentParser:
+def build_parser() -> _Parser:
     """Return the argument parser used by ``main``."""
     parser = _Parser(
         prog="dupefind",
@@ -66,7 +107,13 @@ def build_parser() -> argparse.ArgumentParser:
     add("--max-size", type=parse_size, default=None, help="ignore larger files (e.g. 2G)")
     add("--no-empty", action="store_true", help="ignore zero-length files")
     add("--empty", action="store_true", help="let --delete/--hardlink act on empty files")
-    add("--include", action="append", default=[], metavar="GLOB", help="only these files")
+    add(
+        "--include",
+        action="append",
+        default=[],
+        metavar="GLOB",
+        help="match files found under directories",
+    )
     add("--exclude", action="append", default=[], metavar="GLOB", help="skip files and dirs")
     add("--follow-symlinks", action="store_true", help="follow symlinks and junctions")
     add("--hardlinks", action="store_true", help="report hard links to one file as copies")
@@ -87,12 +134,11 @@ def main(argv: Sequence[str] | None = None, *, stdout: TextIO | None = None) -> 
     args = parser.parse_args(argv)
     action: Action | None = "delete" if args.delete else "hardlink" if args.hardlink else None
     if args.apply and action is None:
-        parser.error("--apply needs --delete or --hardlink")
+        parser.fail("--apply needs --delete or --hardlink")
     if args.empty and (action is None or args.no_empty):
-        parser.error("--empty needs --delete or --hardlink and no --no-empty")
-    missing = [path for path in args.paths if not os.path.exists(path)]
-    if missing:
-        parser.error(f"no such file or directory: {missing[0]}")
+        parser.fail("--empty needs --delete or --hardlink and no --no-empty")
+    if any(not os.path.exists(path) for path in args.paths):
+        parser.fail("no such file or directory")
     try:
         options = ScanOptions(
             algorithm=args.algorithm,
@@ -106,19 +152,20 @@ def main(argv: Sequence[str] | None = None, *, stdout: TextIO | None = None) -> 
             hardlinks=args.hardlinks,
         )
     except ValueError as exc:
-        parser.error(str(exc))
+        parser.fail(str(exc))
     report = scan(*args.paths, options=options)
     results = None
     if action is not None:
         keep: KeepPolicy = args.keep
         plan = plan_actions(report.groups, action=action, keep=keep)
         results = apply_actions(plan, dry_run=not args.apply)
-    if args.json:
-        out.write(report_to_json(report, results) + "\n")
-    else:
-        print_groups(report, out)
-        if results is not None:
-            print_actions(results, out)
+    with _stdout_output(out):
+        if args.json:
+            out.write(report_to_json(report, results) + "\n")
+        else:
+            print_groups(report, out)
+            if results is not None:
+                print_actions(results, out)
     if not args.quiet:
         print_summary(report, results, sys.stderr)
     failed = results is not None and any(r.status == "failed" for r in results)
