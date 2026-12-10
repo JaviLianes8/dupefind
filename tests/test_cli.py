@@ -167,7 +167,10 @@ def test_bad_size_is_a_usage_error(text: str) -> None:
 
 
 @pytest.mark.parametrize("args", [["--help"], ["--version"], [".", "--json"]])
-def test_closed_stdout_pipe_exits_without_traceback(args: list[str], tmp_path: Path) -> None:
+@pytest.mark.parametrize("unbuffered", [False, True])
+def test_closed_stdout_pipe_exits_without_traceback(
+    args: list[str], tmp_path: Path, unbuffered: bool
+) -> None:
     import os
     import subprocess
     import sys
@@ -177,7 +180,7 @@ def test_closed_stdout_pipe_exits_without_traceback(args: list[str], tmp_path: P
     root = Path(__file__).resolve().parents[1]
     try:
         result = subprocess.run(
-            [sys.executable, "-m", "dupefind", *args],
+            [sys.executable, *(["-u"] if unbuffered else []), "-m", "dupefind", *args],
             stdout=writer,
             stderr=subprocess.PIPE,
             cwd=tmp_path,
@@ -200,3 +203,19 @@ def test_output_errors_other_than_a_closed_pipe_are_not_hidden(tmp_path: Path) -
 
     with pytest.raises(OSError, match="unrelated stream error"):
         main([str(tmp_path), "--json"], stdout=BadStream())
+
+
+@pytest.mark.parametrize("code", [22, 28, 5], ids=["EINVAL", "ENOSPC", "EIO"])
+def test_help_propagates_a_genuine_stdout_write_failure(
+    code: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import sys
+
+    class BadStream(io.StringIO):
+        def write(self, text: str) -> int:
+            raise OSError(code, "unrelated stream error")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(sys, "stdout", BadStream())
+        with pytest.raises(OSError, match="unrelated stream error"):
+            main(["--help"])

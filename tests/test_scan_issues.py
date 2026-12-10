@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from helpers import unreadable, write
 
-from dupefind import Progress, ScanOptions, iter_groups, scan
+from dupefind import Progress, ScanIssue, ScanOptions, iter_groups, scan
 
 
 def test_missing_root_is_reported_not_raised(tmp_path: Path) -> None:
@@ -170,3 +170,17 @@ def test_issue_index_does_not_rescan_the_output_list(tmp_path: Path) -> None:
         walker.issue(path, FileNotFoundError("gone again"))
     assert len(issues) == 1000
     assert issues.traversals == 1
+
+
+def test_progress_can_seed_the_first_issue_for_a_later_root(tmp_path: Path) -> None:
+    (tmp_path / "present").write_bytes(b"file")
+    missing = tmp_path / "missing"
+    first = ScanIssue(missing, "missing", "recorded during progress")
+    issues: list[ScanIssue] = []
+
+    def progress(update: Progress) -> None:
+        if update.stage == "walk" and not issues:
+            issues.append(first)
+
+    list(iter_groups(tmp_path / "present", missing, issues=issues, on_progress=progress))
+    assert issues == [first]

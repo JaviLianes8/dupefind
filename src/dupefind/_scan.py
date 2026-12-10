@@ -40,7 +40,7 @@ class Walker:
         self.options = options
         self.issues = issues
         self._issue_keys = {(item.path, item.kind) for item in issues}
-        self.on_progress = on_progress
+        self.on_progress = self._wrap_progress(on_progress) if on_progress is not None else None
         self.entries: list[Entry] = []
         self._dirs: set[str] = set()
 
@@ -49,6 +49,15 @@ class Walker:
         for root in roots:
             self._walk_root(Path(root))
         return self.entries
+
+    def _wrap_progress(self, callback: Callable[[Progress], None]) -> Callable[[Progress], None]:
+        def notify(progress: Progress) -> None:
+            before = tuple(self.issues)
+            callback(progress)
+            if before != tuple(self.issues):
+                self._issue_keys = {(item.path, item.kind) for item in self.issues}
+
+        return notify
 
     def issue(self, path: Path, exc: OSError) -> None:
         """Record an OS error against ``path``, once per path and kind."""

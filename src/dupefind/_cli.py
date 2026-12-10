@@ -63,7 +63,7 @@ class _Parser(argparse.ArgumentParser):
     def _print_message(self, message: str, file: SupportsWrite[str] | None = None) -> None:
         if id(file) == id(sys.stdout) and message:
             with _stdout_output(sys.stdout):
-                super()._print_message(message, file)
+                sys.stdout.write(message)
         else:
             super()._print_message(message, file)
 
