@@ -36,7 +36,9 @@ def report_to_dict(
 ) -> dict[str, Any]:
     """Return a JSON-ready dict: ``schema``, ``groups``, ``issues``, ``stats``, ``actions``.
 
-    ``actions`` is ``null`` when no action results are given.
+    ``actions`` is ``null`` when no action results are given. Values are JSON
+    primitives, lists and dictionaries; ``Any`` lets callers consume the
+    different field shapes without narrowing a recursive union.
     """
     return {
         "schema": SCHEMA_VERSION,
