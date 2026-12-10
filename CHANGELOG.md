@@ -11,6 +11,8 @@ All notable changes to this project are documented here. The format follows
 - Reject invalid keep policies even for empty plans and omit input values from
   option validation errors. The CLI keeps exit status 1 for invalid arguments
   without echoing argument values or missing root paths.
+- Progress callbacks can inspect or append to the issue list; editing or
+  removing existing entries during a scan is no longer supported.
 - Exit quietly with status 1 when a pipeline reader closes stdout early.
 
 ## [0.2.0]

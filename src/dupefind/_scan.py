@@ -52,10 +52,10 @@ class Walker:
 
     def _wrap_progress(self, callback: Callable[[Progress], None]) -> Callable[[Progress], None]:
         def notify(progress: Progress) -> None:
-            before = tuple(self.issues)
+            start = len(self.issues)
             callback(progress)
-            if before != tuple(self.issues):
-                self._issue_keys = {(item.path, item.kind) for item in self.issues}
+            if len(self.issues) > start:
+                self._issue_keys.update((item.path, item.kind) for item in self.issues[start:])
 
         return notify
 

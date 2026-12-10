@@ -5,7 +5,9 @@
 `scan(*roots, options=None, on_progress=None)` returns a `ScanReport`.
 `iter_groups(*roots, options=None, on_progress=None, issues=None, stats=None)`
 streams `DuplicateGroup` objects. Pass an `issues` list or a `ScanStats`
-instance to collect those results during iteration. Both functions read files
+instance to collect those results during iteration. Progress callbacks may read
+or append to the issue list, but must not edit or remove existing entries while
+the scan is running. Both functions read files
 and never change them.
 
 1. **Walk.** Every root is used as given, even when it is a link. A root may be a

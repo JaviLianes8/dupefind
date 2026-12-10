@@ -184,3 +184,30 @@ def test_progress_can_seed_the_first_issue_for_a_later_root(tmp_path: Path) -> N
 
     list(iter_groups(tmp_path / "present", missing, issues=issues, on_progress=progress))
     assert issues == [first]
+
+
+def test_progress_observer_does_not_rescan_the_issue_list(tmp_path: Path) -> None:
+    from collections.abc import Iterator
+
+    from dupefind._scan import Walker
+
+    class IssueList(list[ScanIssue]):
+        traversals = 0
+
+        def __iter__(self) -> Iterator[ScanIssue]:
+            self.traversals += 1
+            return super().__iter__()
+
+    issues = IssueList()
+    seen: list[int] = []
+
+    def observe(_: Progress) -> None:
+        seen.append(len(issues))
+
+    walker = Walker(ScanOptions(), issues, observe)
+    assert walker.on_progress is not None
+    for i in range(1000):
+        walker.issue(tmp_path / str(i), FileNotFoundError("gone"))
+        walker.on_progress(Progress("walk", i, i))
+    assert issues.traversals == 1
+    assert seen == list(range(1, 1001))
